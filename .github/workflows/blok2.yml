@@ -1,12 +1,17 @@
-name: Alarm Blok2Candle M5
+name: Alarm Sinyal H4 H1 M5
 
 on:
   schedule:
-    - cron: "*/10 * * * 0-5"    # cadangan tiap 10 menit (Minggu-Jumat UTC); pemicu utama = cron-job.org
-  workflow_dispatch:             # dipanggil cron-job.org tiap candle M5 close + tombol "Run workflow"
+    - cron: "7,37 * * * 0-5"     # cadangan; pemicu utama = cron-job.org tiap 5 menit
+  workflow_dispatch:
+    inputs:
+      status:
+        description: "Kirim keadaan sinyal ke HP (untuk tes)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write                # untuk menyimpan state.json (cegah alarm dobel)
+  contents: write                # untuk menyimpan state_sinyal.json (cegah alarm dobel)
 
 concurrency:
   group: blok2
@@ -15,20 +20,23 @@ concurrency:
 jobs:
   cek:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
-      - name: Cek pola Blok2Candle
-        run: python blok2_alert.py
+      - name: Cek sinyal
+        run: python3 sinyal_alert.py
         env:
+          SINYAL: "H4,H1,M5"     # hapus yang tidak diinginkan, misalnya "H4"
+          STATUS: ${{ inputs.status }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
-      - name: Simpan state
+      - name: Simpan catatan
+        if: always()
         run: |
-          if [ -n "$(git status --porcelain state.json)" ]; then
-            git config user.name "blok2-bot"
-            git config user.email "blok2-bot@users.noreply.github.com"
-            git add state.json
-            git commit -m "state alarm"
+          if [ -n "$(git status --porcelain state_sinyal.json)" ]; then
+            git config user.name "sinyal-bot"
+            git config user.email "sinyal-bot@users.noreply.github.com"
+            git add state_sinyal.json
+            git commit -m "catatan alarm"
             git push
           fi
