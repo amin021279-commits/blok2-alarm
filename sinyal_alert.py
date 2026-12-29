@@ -12,7 +12,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 NATR, UMUR, BIAYA = 84, 600, 0.30
@@ -95,9 +95,23 @@ def hitung(rows, p):
 
 
 # ------------------------------------------------------------------ data
+def jumat_agung(y):
+    a, b, c = y % 19, y // 100, y % 100
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    k = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    m = (a + 11 * h + 22 * k) // 451
+    q = h + k - 7 * m + 114
+    return date(y, q // 31, q % 31 + 1) - timedelta(2)
+
+
 def buka(t):
-    """Pasar emas buka? Tutup 17-18 New York tiap hari dan Jumat 17 s/d Minggu 18."""
+    """Pasar emas buka? Tutup 17-18 New York tiap hari, Jumat 17 s/d Minggu 18, Natal, Tahun Baru, Jumat Agung."""
     w = datetime.fromtimestamp(t, NY)
+    sesi = (w.replace(tzinfo=None) + timedelta(hours=6)).date()      # sesi baru mulai pukul 18 New York
+    if (sesi.month, sesi.day) in ((12, 25), (1, 1)) or sesi == jumat_agung(sesi.year):
+        return False
+    if (w.month, w.day) == (12, 24) and w.hour >= 14:
+        return False
     if w.hour == 17 or w.weekday() == 5:
         return False
     return not ((w.weekday() == 4 and w.hour >= 17) or (w.weekday() == 6 and w.hour < 18))
@@ -259,6 +273,10 @@ def main():
         st = dict(state.get(nama, {}))
         pesan, ket = kejadian(nama, rows, p, st, kini, now)
         ringkas.append(ket)
+        if status:                               # bahan pembanding dengan MT5, hanya saat tes manual
+            pos, _, atr = hitung(rows, p)
+            print("SINYAL", nama, [(rows[j][0], s, round(rows[j][4], 2), round(atr[j], 2)) for j, s, _, _ in pos[-40:]])
+            print("ATR", nama, [(rows[j][0], round(atr[j], 2)) for j in range(len(rows) - 1, 200, -len(rows) // 25)])
         print(len(rows), "candle, terakhir", wib(rows[-1][0]), "WIB |", ket)
         for judul, isi, arah, pr in pesan:
             print(judul, "|", isi)
